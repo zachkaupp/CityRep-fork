@@ -21,6 +21,7 @@ dependencies = [
   "scipy",
   "torch",
   "tqdm",
+  "xarray>=2026.12.0",
 ]
 
 [project.optional-dependencies]
