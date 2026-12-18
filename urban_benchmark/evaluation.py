@@ -66,6 +66,7 @@ def evaluate(
     protocol: str | dict[str, Any] = "block10_5seed_mlp1024",
     out_dir: str | Path = "results",
     normalize_embedding: bool = True,
+    save_aligned: bool = True,
 ) -> EvaluationResult:
     protocol_cfg = load_protocol(protocol) if isinstance(protocol, str) else dict(protocol)
     alignment_cfg = protocol_cfg.get("alignment", {})
@@ -81,7 +82,8 @@ def evaluate(
     )
     save_dir = Path(out_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
-    aligned.save(save_dir / "aligned")
+    if save_aligned:
+        aligned.save(save_dir / "aligned")
 
     split_cfg = protocol_cfg.get("split", {})
     splits = make_splits(task, split_cfg)
