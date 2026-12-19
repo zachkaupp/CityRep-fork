@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -67,6 +68,7 @@ def evaluate(
     out_dir: str | Path = "results",
     normalize_embedding: bool = True,
     save_aligned: bool = True,
+    head: Callable[[int, int, int, str], nn.Module] = _Head,
 ) -> EvaluationResult:
     protocol_cfg = load_protocol(protocol) if isinstance(protocol, str) else dict(protocol)
     alignment_cfg = protocol_cfg.get("alignment", {})
@@ -97,7 +99,7 @@ def evaluate(
         seed_iter.set_postfix(seed=split.seed)
         seed_dir = save_dir / f"seed{split.seed}"
         seed_dir.mkdir(parents=True, exist_ok=True)
-        metrics, predictions = _run_one_seed(aligned.X, task, split, predictor_cfg, seed_dir)
+        metrics, predictions = _run_one_seed(aligned.X, task, split, predictor_cfg, seed_dir, head)
         per_seed.append({"seed": split.seed, **metrics})
         all_predictions.append(predictions)
         split_payload["folds"].append(
@@ -139,7 +141,7 @@ def _loss(task_type: str):
     raise ValueError(f"Unsupported task_type: {task_type}")
 
 
-def _run_one_seed(X: np.ndarray, task: Task, split: Split, predictor_cfg: dict[str, Any], save_dir: Path) -> tuple[dict[str, float], pd.DataFrame]:
+def _run_one_seed(X: np.ndarray, task: Task, split: Split, predictor_cfg: dict[str, Any], save_dir: Path, head: Callable[[int, int, int, str], nn.Module] = _Head) -> tuple[dict[str, float], pd.DataFrame]:
     seed = int(split.seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -157,7 +159,7 @@ def _run_one_seed(X: np.ndarray, task: Task, split: Split, predictor_cfg: dict[s
     if target_preprocessing is not None:
         write_json(save_dir / "target_preprocessing.json", target_preprocessing)
     out_dim = int(task.output_dim)
-    model = _Head(int(X.shape[1]), out_dim, hidden_dim, predictor_name).to(device)
+    model = head(int(X.shape[1]), out_dim, hidden_dim, predictor_name).to(device)
     loss_fn = _loss(task.task_type)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
 
